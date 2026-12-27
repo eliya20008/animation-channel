@@ -1,0 +1,27 @@
+name: Render episode
+on:
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: File name in queue/, without .html
+        required: true
+permissions:
+  contents: write
+concurrency: render-${{ inputs.episode }}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      EP: ${{ inputs.episode }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: '[[ "$EP" =~ ^[a-z0-9-]+$ ]] && test -f "queue/$EP.html"'
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: npm install --prefix tools
+      - run: mkdir -p out && node tools/render.mjs "queue/$EP.html" "out/$EP.mp4"
+      - run: tools/check.sh "out/$EP.mp4"
+      - run: gh release create "$EP" "out/$EP.mp4" --title "$EP" --notes "Rendered automatically" || gh release upload "$EP" "out/$EP.mp4" --clobber
