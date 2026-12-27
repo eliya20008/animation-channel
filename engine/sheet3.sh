@@ -1,1 +1,0 @@
-cd /home/claude/film; npx esbuild src/dev3.js --bundle --outfile=dev.bundle.js --log-level=warning; rm -rf shots; node shot3.mjs .5 "$@" | grep -v Driver; cd shots; ffmpeg -loglevel error -y -pattern_type glob -i '*.jpg' -vf "scale=400:-1,tile=5x2" -frames:v 1 ../sheet3.jpg

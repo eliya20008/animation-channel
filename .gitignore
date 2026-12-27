@@ -2,3 +2,9 @@ node_modules/
 out/
 *.onnx
 *.bin
+*.wav
+*.m4a
+*.bundle.js
+engine/shots/
+engine/sheet.jpg
+engine/src/dev.js

@@ -1,5 +1,8 @@
 name: Render episode
 on:
+  push:
+    branches: [main]
+    paths: ['queue/*.json']
   workflow_dispatch:
     inputs:
       episode:
@@ -7,17 +10,40 @@ on:
         required: true
 permissions:
   contents: write
-concurrency: render-${{ inputs.episode }}
 jobs:
-  render:
+  pick:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    outputs:
+      list: ${{ steps.p.outputs.list }}
     env:
-      EP: ${{ inputs.episode }}
+      ONE: ${{ inputs.episode }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - run: '[[ "$EP" =~ ^[a-z0-9-]+$ ]] && test -f "queue/$EP.html"'
+      - id: p
+        run: |
+          todo=()
+          if [ -n "$ONE" ]; then todo=("$ONE"); else
+            for j in queue/*.json; do [ -e "$j" ] || continue; s=$(basename "$j" .json)
+              [ "$(jq -r .render "$j")" = true ] || continue
+              gh release view "$s" >/dev/null 2>&1 || todo+=("$s"); done; fi
+          for s in "${todo[@]}"; do [[ "$s" =~ ^[a-z0-9-]+$ ]] && test -f "queue/$s.html"; done
+          echo "list=$(printf '%s\n' "${todo[@]}" | jq -Rcn '[inputs|select(length>0)]')" >> "$GITHUB_OUTPUT"
+  render:
+    needs: pick
+    if: needs.pick.outputs.list != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        ep: ${{ fromJSON(needs.pick.outputs.list) }}
+    concurrency: render-${{ matrix.ep }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      EP: ${{ matrix.ep }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
       - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)

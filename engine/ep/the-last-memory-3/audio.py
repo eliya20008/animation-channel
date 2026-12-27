@@ -1,3 +1,4 @@
+import os;E=os.environ['EP_DIR']
 import numpy as np, soundfile as sf, json
 from scipy.signal import butter,sosfilt,fftconvolve
 SR=48000;N=60*SR;T=np.arange(N)/SR;rg=np.random.default_rng(7)
@@ -50,66 +51,69 @@ def sparkle(t0,d,n,g,down=False):
 
 t=np.arange(int(3.5*SR))/SR;boom=np.sin(2*np.pi*(34*t+70*(1-np.exp(-t*9))/9))*np.exp(-t*1.5)+lp(rg.standard_normal(len(t)),1400)*np.exp(-t*2.6)*.7;
 
-drone(0,7,.115,.15,.4);drone(17,41.2,.08,.6,.2);drone(47,57.2,.018,1,.4);drone(57.2,60,.16,.3,.6)
-for k in np.arange(.35,6.9,.92):add(fx,thump(),k,.6);add(fx,thump(52),k+.24,.4)
-for k in np.cumsum(np.r_[17.6,np.linspace(.95,.7,11)]):add(fx,thump(),k,.42);add(fx,thump(52),k+.2,.28)
-for k in np.arange(38.2,41.2,.5):add(fx,thump(),k,.55);add(fx,thump(52),k+.18,.35)
-add(fx,whoosh(1.0,300,6000),6.4,.55)
-pr=lambda k,g:add(fx,bp(rg.standard_normal(int(.18*SR)),2000,7000)*np.hanning(int(.18*SR)),k,g,-.2)
-for k in(7.1,7.4,8.6,11.0,14.3):pr(k,.12)
-for i in range(10):
-    k=7.4+i*.93+rg.random()*.4;t=np.arange(int(.14*SR))/SR
-    for j in range(rg.integers(2,4)):add(fx,np.sin(2*np.pi*(2900+rg.random()*900)*t+5*np.sin(2*np.pi*26*t))*np.hanning(len(t)),k+j*.17,.02,rg.uniform(-.9,.9))
-n=int(9.8*SR);w=lp(rg.standard_normal(n),700)*np.interp(np.arange(n)/SR,[0,.8,9,9.8],[0,1,1,0]);add(fx,w,7,.05)
-sparkle(17.2,1.5,16,.05);add(fx,whoosh(1.5,200,3000),17.1,.22)
-for k in(17.9,20.92):add(fx,bell(F(81),.7),k,.07);add(fx,bell(F(88),.7),k+.07,.05)
-add(fx,bell(F(98),.5),24.5,.05)
-for k in np.arange(27.05,29.2,.26):add(fx,thump(105,.12)+bp(rg.standard_normal(int(.12*SR)),500,2500)*np.exp(-np.arange(int(.12*SR))/SR*50)*.3,k,.12+(k-27)*.1)
-add(fx,whoosh(.7,300,3000),28.3,.25)
-for k in(38.85,39.35,39.85,40.35,40.85):t=np.arange(int(.22*SR))/SR;add(fx,np.sign(np.sin(2*np.pi*233*t))*np.minimum(1,(.22-t)/.03)*.5+np.sin(2*np.pi*466*t),k,.045)
-add(fx,whoosh(1.6,150,8000),39.75,.8);add(fx,boom,41.3,.8);sparkle(41.35,3.4,60,.05)
-for i in range(6):k=42.05+i*.42;add(fx,whoosh(.45,400,6000),k-.1,.25,.5 if i%2 else -.5);add(fx,bell(F([74,78,81,83,86,90][i]),1.6),k,.11,.4 if i%2 else -.4)
-pr(48.2,.1);pr(54.7,.16);pr(55.0,.12)
-add(fx,boom,57.3,.7);add(fx,bell(F(49),2.4),57.35,.3);add(fx,bell(F(55),2.4),57.4,.2);add(fx,whoosh(1.4,200,5000,False),57.3,.3);add(fx,thump(),58.75,.8);add(fx,thump(50),59.0,.6)
+drone(0,7,.15,.15,.4);drone(13,17.6,.05,1,.6);drone(18,39,.085,.6,1);drone(39,45,.05,1,.1);drone(50,53,.02,.5,.5)
+for k in np.arange(.3,6.6,.92):add(fx,thump(),k,.7);add(fx,thump(52),k+.24,.45)
+for k in np.arange(18.4,31,.9):add(fx,thump(),k,.42);add(fx,thump(52),k+.22,.28)
+fl=lambda k,g:add(fx,bp(rg.standard_normal(int(.14*SR)),400,3000)*np.hanning(int(.14*SR)),k,g)
+for k in np.arange(.2,6.6,.45):fl(k,.22)
+for k in np.arange(13.1,17.5,.4):fl(k,.22)
+add(fx,bell(F(49),2.4),.1,.3);add(fx,whoosh(1.0,300,6000),6.1,.5);add(fx,bell(F(49),2.4),13.2,.25);add(fx,whoosh(1.2,150,3000),12.8,.4)
+for i in range(6):
+    k=7.3+i*.9;t=np.arange(int(.14*SR))/SR
+    for z in range(2):add(fx,np.sin(2*np.pi*(2900+rg.random()*900)*t+5*np.sin(2*np.pi*26*t))*np.hanning(len(t)),k+z*.17,.02,rg.uniform(-.9,.9))
+n=int(10.6*SR);w=lp(rg.standard_normal(n),700)*np.interp(np.arange(n)/SR,[0,.8,9.6,10.6],[0,1,1,0]);add(fx,w,7.2,.05);add(fx,w[:int(6.9*SR)]*np.interp(np.arange(int(6.9*SR))/SR,[0,6,6.9],[1,1,0]),53,.05)
+sparkle(7.6,5,20,.025);sparkle(19,8,18,.02)
+for k in(13.92,50.32):add(fx,bell(F(81),.7),k,.07);add(fx,bell(F(88),.7),k+.07,.05)
+add(fx,whoosh(2.0,120,3000),26.4,.5);add(fx,boom,28,.55)
+for k in np.arange(28.4,31.1,.57):add(fx,thump(80,.3),k,.45)
+for k in(39.5,39.9,40.3,40.7):add(fx,thump(120,.1),k,.2)
+add(fx,bell(F(90),1.6),41.1,.08);add(fx,bell(F(86),1.6),44.4,.1);add(fx,whoosh(1.0,300,8000),44.0,.5);add(fx,boom,45,.7);sparkle(45.05,4.6,70,.05);add(fx,whoosh(1.8,300,6000),48.4,.3)
+add(fx,whoosh(.8,500,7000),52.4,.4)
+for k in np.arange(53.4,55.9,.57):fl(k,.12)
+for k in np.arange(56.0,59,.26):fl(k,.14)
 mot=[(0,78),(.5,81),(1,86),(2,85),(2.5,81),(3,78),(4,79),(4.5,83),(5,86),(6,81)]
 def theme(t0,beat,chords,mel,v=.8,oct=0):
     for i,ch in enumerate(chords):
         for j,m in enumerate(ch):add(mus,piano(m,3.4,v*.75),t0+(i*2+j*.5)*beat,.8,-.25+.12*j)
     for b,m in mel:add(mus,piano(m+oct,3.2,v),t0+b*beat,1,.15)
 
-for k,m in[(1.0,62),(2.4,66),(4.6,64),(5.6,61)]:add(mus,piano(m,3.5,.55),k,.7)
-theme(7.3,1.06,[[50,57,62,66],[47,54,59,62],[43,50,55,59],[45,52,57,61]],mot,.7);pad([50,57,62,66],7.1,11.8,.012);pad([43,50,59,62],11.4,16.7,.012,1,.6)
-for k,m in[(19.4,62),(20.7,61),(22.4,59),(23.4,66),(24.4,64),(25.5,62)]:add(mus,piano(m,3.5,.65),k,.8)
-pad([47,54,59,62],22.4,27,.018)
-for i in range(9):add(mus,piano([47,54,59,62,59,54,47,54,59][i],1.2,.8),27.0+i*.26,.6)
-pad([47,54,59],27,29.6,.02,.2,.8);pad([43,50,59,62],29.4,33.2,.014);pad([50,57,62,66],33.0,36.4,.018);pad([45,52,57,61],36,38.6,.02)
-for k,m in[(33.2,78),(34.0,81),(35.0,86),(36.2,85),(36.9,81),(37.5,78)]:add(mus,piano(m,3,.6),k,.8)
-pad([46,53,58,64],38.4,41.25,.03,1.6,.08)
-pad([38,50,57,62,66],41.3,44.4,.036,.12,1.2);pad([43,50,59,62,67],43.8,47.4,.03,.8,1.2)
-for i,m in enumerate([74,78,81,83,86,90]):add(mus,piano(m,3,.85),42.05+i*.42,.8)
-for k,m in[(41.35,38),(41.35,50),(43.8,43),(43.8,55)]:add(mus,piano(m,4,.9),k,.8)
-theme(47.4,.98,[[50,57,62,66],[47,54,59,62],[43,50,55,59],[45,52,57,61]],mot,.58)
-theme(54.95,.6,[[50,57,62,66],[43,50,59,62]],[(0,78),(.5,81),(1,86),(2,85),(2.5,81),(3,86)],.85);pad([50,57,62,66,69],54.6,57.25,.03,.5,.3)
-pad([36,43,48.5,55],57.3,60,.04,.4,.8)
+
+pad([38,45,50,53],.1,6.9,.03,.3,.5)
+for k,m in[(.8,62),(1.7,65),(3.2,64),(4.6,61),(5.6,57)]:add(mus,piano(m,3.5,.7),k,.8)
+theme(7.3,1.05,[[50,57,62,65],[46,53,58,62],[43,50,55,58]],[(0,77),(.5,81),(1,86),(2,84),(2.5,81),(3,77),(4,79),(5,74)],.6);pad([50,57,62,65],7.2,12.9,.012)
+pad([37,44,50,55],12.9,17.7,.03,.6,.5)
+for k,m in[(18.6,62),(20,65),(21.2,64),(22.4,57),(23.4,62),(24.4,69),(25.4,65)]:add(mus,piano(m,3.6,.65),k,.85)
+pad([46,53,58,62],18.4,23,.018);pad([45,52,57,61],22.8,27.9,.022)
+pad([38,44,50,56],27.6,32.4,.028,.6,1)
+for k,m in[(32.7,74),(33.7,77),(34.8,81),(36.2,80),(37.3,77),(38.3,74)]:add(mus,piano(m,3.6,.55),k,.75)
+pad([46,53,58,62],32.4,36.2,.016);pad([43,50,55,58],36,39.6,.018)
+for k,m in[(39.6,62),(40.4,66),(41.2,69),(42.2,74),(43.2,73),(44.0,76)]:add(mus,piano(m,3.6,.65),k,.85)
+pad([43,50,59,62],39.4,42.4,.016);pad([45,52,57,61,64],42.2,44.96,.03,1,.1)
+pad([38,50,57,62,66],45,47.8,.036,.12,1);pad([43,50,59,62,67],47.3,50.4,.026,.7,1.2)
+theme(45.05,.62,[[50,57,62,66],[43,50,59,62],[45,52,57,61],[43,50,59,62]],mot,.85)
+pad([45,52,57,61,64],50.2,53,.018)
+theme(53.0,.7,[[50,57,62,66],[47,54,59,62],[43,50,59,62],[45,52,57,61]],mot,.85);pad([50,57,62,66],52.9,55.8,.022,.5);pad([43,50,59,62,67],55.4,58.3,.028)
+pad([38,50,57,62,66,74],58.2,60,.04,.15,1);add(mus,piano(50,3,1),58.55,1);add(mus,piano(86,3,.9),58.55,.9)
 # reverb
 n=int(2.8*SR);ir=np.stack([lp(rg.standard_normal(n),5200)*np.exp(-np.arange(n)/SR*2.3) for _ in(0,1)],1);ir/=np.sqrt((ir**2).sum(0))
 rev=lambda b:np.stack([fftconvolve(b[:,c],ir[:,c])[:N] for c in(0,1)],1)
 # voices
-times=json.load(open('times2.json'));amb=np.zeros((N,2));act=np.zeros(N)
+times=json.load(open(E+'/times.json'));amb=np.zeros((N,2));act=np.zeros(N)
 for k,t0 in times.items():
-    a,_=sf.read(f'vo2/{k}.wav');a=sosfilt(butter(2,85,'high',fs=SR,output='sos'),a);a=a/np.sqrt(np.mean(a[np.abs(a)>.03]**2))*.135
+    a,_=sf.read(f'{E}/vo/{k}.wav');a=sosfilt(butter(2,85,'high',fs=SR,output='sos'),a);a=a/np.sqrt(np.mean(a[np.abs(a)>.03]**2))*.135
     if k=='m2b':a=a*1.35
     if k[0]=='s':
         t=np.arange(len(a))/SR;d=np.zeros(len(a)+4000)
         for dl,g in((0,.8),(430,.4),(1130,.3),(2600,.18)):d[dl:dl+len(a)]+=a*g
         a=d*.95+.18*np.pad(a*np.sin(2*np.pi*55*t),(0,4000));w=.35
-    else:w=.05 if 7<=t0<17 else .16
+    elif k[0] in 'rt' and k in('r2','r3','t2'):w=.34
+    else:w=.05 if 7<=t0<18 or t0>=53 else .16
     add(vo,a,t0,1/1.2/.7071);add(amb,a,t0,w);i=int(t0*SR);act[max(0,i-4000):i+len(a)+6000]=1
 k=int(.12*SR);act=fftconvolve(act,np.ones(k)/k)[:N];duck=(1-.5*act)[:,None]
-m=np.interp(T,[0,41.18,41.22,41.29,41.3,57.2,57.28,57.3,60],[1,1,0,0,1,1,0,1,1])[:,None]
+m=np.interp(T,[0,44.88,44.92,44.99,45,60],[1,1,0,0,1,1])[:,None]
 fr=m
-cut=np.interp(T,[16.4,16.9,17.0],[1,0,1])[:,None]
+cut=np.interp(T,[17.3,17.9,18.0],[1,0,1])[:,None]
 mix=(mus*1.0+rev(mus)*.35)*duck*m*cut+(fx+rev(fx)*.22)*(1-.3*act)[:,None]*fr*cut+(vo+rev(amb))
 mix*=np.interp(T,[0,.05,59.4,59.95],[0,1,1,0])[:,None]
 mix=np.tanh(mix*1.25)/1.02
-sf.write('mix2_raw.wav',mix,SR)
+sf.write(E+'/mix_raw.wav',mix,SR)

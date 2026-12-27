@@ -1,4 +1,4 @@
-import * as F from './main.js';
+import * as F from 'EPISODE_MAIN';
 import {Output,Mp4OutputFormat,BufferTarget,CanvasSource,EncodedAudioPacketSource,Input,ALL_FORMATS,BufferSource,EncodedPacketSink,canEncodeVideo} from 'mediabunny';
 const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),D=window.DATA;
 const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));const audio=bytes(D.audio);F.CAP.push(...D.cap);
@@ -17,7 +17,7 @@ async function make(){if(busy)return;stop();busy=true;$('go').disabled=$('play')
     for(let f=0;f<N;f++){const t=f/30;while(p&&p.timestamp<=t+.5&&p.timestamp<N/30){if(p.timestamp>=0){await as.add(p,first?{decoderConfig:dc}:undefined);first=false}p=(await it.next()).value}
       F.renderAt(t);await vs.add(t,1/30);window.PROG=f;
       if(f%5===0){const k=(f+1)/N,el=(performance.now()-t0)/1000,left=Math.round(el/k-el);$('bar').style.width=k*100+'%';say(f<15?'מתחיל…':`${Math.round(k*100)}% · נשארו בערך ${left>90?Math.round(left/60)+' דקות':left+' שניות'}`);await tick()}}
-    await out.finalize();const blob=new Blob([target.buffer],{type:'video/mp4'});window.RESULT=blob;const a=$('save');a.href=URL.createObjectURL(blob);a.download='The Last Memory.mp4';a.hidden=false;a.click();$('bar').style.width='100%';say(`הסרטון נשמר בתיקיית ההורדות (${(blob.size/1048576).toFixed(0)}MB). אם לא ירד, לחץ על "שמור שוב".`)
+    await out.finalize();const blob=new Blob([target.buffer],{type:'video/mp4'});window.RESULT=blob;const a=$('save');a.href=URL.createObjectURL(blob);a.download='video.mp4';a.hidden=false;a.click();$('bar').style.width='100%';say(`הסרטון נשמר בתיקיית ההורדות (${(blob.size/1048576).toFixed(0)}MB). אם לא ירד, לחץ על "שמור שוב".`)
   }catch(e){window.FAIL=String(e&&e.stack||e);say('משהו נתקע: '+(e.message||e))}busy=false;$('go').disabled=$('play').disabled=false}
 function stop(){if(playing){playing.pause();playing=null;$('play').textContent='נגן תצוגה מקדימה'}}
 function play(){if(playing)return stop();const a=new Audio(URL.createObjectURL(new Blob([audio],{type:'audio/mp4'})));playing=a;$('play').textContent='עצור';a.onended=stop;a.play();(function l(){if(playing!==a)return;F.renderAt(Math.min(59.99,a.currentTime));requestAnimationFrame(l)})()}
