@@ -1,0 +1,122 @@
+import * as THREE from 'three';
+import {EffectComposer} from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/examples/jsm/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {V,mat,box,ball,clamp,lerp,ss} from '../../src/rig.js';
+import {Folk,Dob,CAST} from './cast.js';
+import {mats,M,coin,lantern,buildTown,buildInside,tex,TZ,SLOT,BELL,WHEEL,heapY} from './sets.js';
+export const W=1080,H=1920,DUR=60;
+const DING=37.3; // the coin finds the bell
+let R,comp,rp,bloom,grade,cam,out,cx,env={},A,B,posy,mayor,dob,crowd=[],cn,lan,lanB,chest,moth,rain=[],zz=[],crowdLan=[],spark;
+const wob=(t,a)=>V(Math.sin(t*.9)*a+Math.sin(t*2.1)*a*.35,Math.sin(t*1.1+1)*a+Math.cos(t*2.5)*a*.3,0);
+const pulse=(a,b,c,d,t)=>ss(a,b,t)*(1-ss(c,d,t));
+const mouth=(w,t)=>{const e=env[w];if(!e)return 0;const f=t*30,i=f|0;return lerp(e[i]||0,e[i+1]||0,f-i)};
+const mix3=(a,b,k)=>a.clone().lerp(b,k);
+const setCam=(p,l,f=46,t=0,a=.02,roll=0)=>{cam.position.copy(p).add(wob(t,a));cam.fov=f;cam.updateProjectionMatrix();cam.lookAt(l.clone().add(wob(t+9,a*.5)));cam.rotation.z+=roll};
+const put=(ch,S,x,y,z,ry)=>{if(ch.root.parent!==S)S.add(ch.root);ch.root.visible=true;ch.reset();ch.root.position.set(x,y,z);ch.root.rotation.set(0,ry,0)};
+const own=(o,S)=>{if(o.parent!==S)S.add(o);o.visible=true};
+export function init(canvas,scale=1,e={}){env=e;out=canvas;out.width=W;out.height=H;cx=out.getContext('2d',{alpha:false});
+  R=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(W*scale,H*scale,false);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+  const pm=new THREE.PMREMGenerator(R);mats(pm.fromScene(new RoomEnvironment(),.04).texture);
+  cam=new THREE.PerspectiveCamera(46,W/H,.1,400);A=buildTown();B=buildInside();posy=new Folk(CAST.posy);mayor=new Folk(CAST.mayor);dob=new Dob();crowd=CAST.crowd.map(c=>new Folk(c));
+  cn=coin(.52);lan=lantern();lan.scale.setScalar(1.15);lanB=lantern();for(let i=0;i<3;i++){const l=lantern();crowdLan.push(l)}
+  chest=new THREE.Group();const w=M.wood,g=M.brass;for(const[x,y,z,a,b,c]of[[0,.06,0,1.7,.12,1.1],[0,.45,.5,1.7,.8,.1],[0,.45,-.5,1.7,.8,.1],[.8,.45,0,.1,.8,1.1],[-.8,.45,0,.1,.8,1.1]]){const b_=box(a,b,c,w,.04);b_.position.set(x,y,z);chest.add(b_)}for(const s of[-1,1]){for(const z of[-.56,.56]){const b_=box(.14,.84,.05,g,.02);b_.position.set(s*.5,.44,z);chest.add(b_)}const u_=box(.14,.05,1.16,g,.02);u_.position.set(s*.5,-.02,0);chest.add(u_)}
+  moth=new THREE.Group();const mm=mat(0xf3e6ff,{side:2,emissive:0x8a78a8,emissiveIntensity:.5});for(const s of[-1,1]){const h=new THREE.Group();const q=new THREE.Mesh(new THREE.CircleGeometry(.24,14),mm);q.position.x=s*.2;q.scale.y=1.25;h.add(q);moth.add(h)}moth.add(ball(.07,mat(0x6a5a7a),.8,2.2,.8));
+  for(let i=0;i<34;i++){const c=coin(.3);c.userData={x:Math.sin(i*5.1)*4.4,z:-1.5+Math.cos(i*3.7)*3.4,p:(i*.618)%1,r:i*1.7};rain.push(c)}
+  zz=[0,1,2].map(i=>{const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex(128,128,c=>{c.font='700 110px Fredoka';c.textAlign='center';c.textBaseline='middle';c.lineWidth=14;c.lineJoin='round';c.strokeStyle='#2f4a8a';c.strokeText('Z',64,68);c.fillStyle='#fff3dd';c.fillText('Z',64,68)}),transparent:true,depthWrite:false}));return s});
+  spark=new THREE.Group();for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1,.035,8,60),new THREE.MeshBasicMaterial({color:0xffe6a0,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));spark.add(r)}
+  const rt=new THREE.WebGLRenderTarget(W*scale,H*scale,{type:THREE.HalfFloatType,samples:4});comp=new EffectComposer(R,rt);rp=new RenderPass(A.S,cam);comp.addPass(rp);bloom=new UnrealBloomPass(new THREE.Vector2(W*scale/2,H*scale/2),.3,.6,.95);comp.addPass(bloom);comp.addPass(new OutputPass());
+  grade=new ShaderPass({uniforms:{tDiffuse:{value:null},t:{value:0},warm:{value:0}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 u;uniform sampler2D tDiffuse;uniform float t,warm;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}void main(){vec3 c=texture2D(tDiffuse,u).rgb;float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.1);c=mix(c,c*c*(3.-2.*c),.22);c+=mix(vec3(-.004,0.,.02),vec3(.025,.008,-.012),warm)*(1.-l);vec2 q=(u-.5)*vec2(.85,1.);c*=1.-smoothstep(.34,.8,length(q))*.4;c+=(h(u*vec2(1080.,1920.)+fract(t)*91.)-.5)*.012;gl_FragColor=vec4(c,1.);}'});comp.addPass(grade);
+  const gl=R.getContext(),x=gl.getExtension('WEBGL_debug_renderer_info');return{gpu:x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER)}}
+function clear(){for(const c of[posy,mayor,dob,...crowd])c.root.visible=false;for(const o of[cn,lan,lanB,chest,moth,spark,...rain,...zz,...crowdLan])o.visible=false}
+// how high the sun is
+const over=(a,b,t)=>{const k=clamp((t-a)/(b-a));return k<=0?0:k>=1?1:1-Math.pow(2,-9*k)*Math.cos(k*7.5)};
+export const sunUp=t=>t<11?over(4.75,6.7,t):t<16?1-ss(11.3,13.6,t):t<50?over(40.5,42.4,t):t<54.7?1:.78*over(56.05,57.0,t)*(1-ss(58.2,59.6,t));
+const crank=t=>t<30?0:t<38.9?0:t<50?Math.pow(clamp((t-38.9)/.5),1)*(t-38.9)*3.2:0;
+function held(ch,n,o,S,dx=0,dy=0,dz=0){own(o,S);o.position.copy(ch.hand(n)).add(V(dx,dy,dz));o.rotation.set(0,0,0);return o}
+const nightPt=(p,k=26)=>{A.pt.position.copy(p);A.pt.intensity=k*.5};
+// 0-3.75 paying the sun, 3.75-4.75 the slot
+function s1(t){const f=posy.face;
+  if(t<3.75){const k=ss(2.5,3.3,t);put(posy,A.S,-.75,0,TZ+4.35,lerp(.12,.95,k));const c=mix3(V(.35,3.25+Math.sin(t*2)*.03,TZ+5.35),V(SLOT.x-.1,SLOT.y,SLOT.z+.75),k);own(cn,A.S);cn.position.copy(c);cn.rotation.set(0,lerp(Math.sin(t*1.6)*.35,Math.PI/2,k),0);cn.scale.setScalar(1.12);
+    posy.reach('L',c.clone().add(V(-.12,-.52,.06)));posy.arm('R',.1,.35,1.5);f.smile=.85;f.mouth=mouth('posy',t)*.9;f.browY=.45;f.gx=lerp(0,.6,k);f.gy=-.05;posy.neck.rotation.set(-.04,-.1*(1-k),.06*Math.sin(t*2.2));posy.life(t);
+    nightPt(V(-1.2,4.8,TZ+9.4),70);setCam(mix3(V(.2,3.75,TZ+14.2),V(.3,3.6,TZ+12.9),ss(0,3.7,t)),V(.1,3.0,TZ+4),44,t,.02)}
+  else{const k=ss(3.8,4.5,t);own(cn,A.S);cn.scale.setScalar(1.05);cn.rotation.set(0,Math.PI/2,0);cn.position.set(SLOT.x,SLOT.y,lerp(SLOT.z+.75,SLOT.z-.7,k));put(posy,A.S,-.75,0,TZ+4.55,.95);posy.reach('L',V(SLOT.x-.15,SLOT.y-.1,SLOT.z+lerp(1.0,.4,k)));posy.life(t);nightPt(V(1.6,4.4,TZ+6.6),24);setCam(V(2.7,3.9,TZ+6.7),V(SLOT.x,3.45,SLOT.z),42,t,.012)}}
+// 4.75-8 sunrise over the square
+function s2(t){const f=posy.face;put(posy,A.S,.95,0,3.2,2.75);const k=ss(4.9,5.5,t);posy.reach('L',posy.root.localToWorld(V(.62,3.9,.75)),k);posy.arm('R',.1,.55,1.7);posy.neck.rotation.x=-.25;f.smile=1;posy.life(t);
+  [[-3.2,-1.4,.9],[3.6,-2.3,-1],[-4.4,1.4,1.3]].forEach(([x,z,r],i)=>{const c=crowd[i];put(c,A.S,x,0,z,r);const w=ss(5.4+i*.2,5.9+i*.2,t);c.reach('R',c.root.localToWorld(V(-.9,4.6+Math.sin(t*9+i)*.2,.4)),w);c.face.smile=1;c.life(t)});
+  setCam(mix3(V(.2,2.3,16.5),V(.1,3.2,18.5),ss(4.75,8,t)),mix3(V(0,8.0,TZ),V(0,9.8,TZ),ss(4.75,6.6,t)),60,t,.03)}
+// 8-11.2 the last coin
+function s3(t){put(mayor,A.S,.95,0,.4,-.42);put(posy,A.S,-1.45,0,.9,.5);const m=mayor.face,f=posy.face;const tip=ss(8.9,9.6,t)*(1+.05*Math.sin(t*22)*pulse(9.6,9.7,10.2,10.4,t));own(chest,A.S);chest.position.set(.0,1.72,2.05);chest.rotation.set(tip*1.95,-.2,0);chest.scale.setScalar(.95);
+  const c=chest.position;mayor.reach('R',V(c.x-.72,c.y+.35,c.z-.35));mayor.reach('L',V(c.x+.95,c.y+.35,c.z-.55));
+  m.browA=.9;m.browY=.4;m.smile=-.4;m.mouth=mouth('mayor',t);m.gx=-.45;m.gy=.35;mayor.neck.rotation.set(.12,-.12,0);f.open=1.12;f.small=ss(9.5,9.8,t)*.7;f.smile=lerp(.3,-.55,ss(9,9.6,t));f.browA=.7*ss(9,9.6,t);f.browY=.5;f.gx=.55;f.gy=lerp(.3,-.05,ss(10.3,10.6,t));f.mouth=.25*ss(9.9,10.3,t);posy.neck.rotation.y=.2;posy.arm('L',-.25,.2,.8);posy.arm('R',-.25,.2,.8);
+  const u=(t-9.6)/1.6;if(u>0){own(moth,A.S);moth.position.set(-.1+Math.sin(u*9)*.45,1.6+u*3.1,2.6+Math.sin(u*5)*.2);moth.rotation.set(.5,Math.sin(u*6),0);moth.children[0].rotation.y=Math.sin(t*38)*.9;moth.children[1].rotation.y=-Math.sin(t*38)*.9}
+  mayor.life(t);posy.life(t);setCam(mix3(V(-.3,3.9,10.4),V(-.25,3.8,9.3),ss(8,11.2,t)),V(-.15,3.0,.7),46,t,.02)}
+// 11.2-14.7 no next day
+function s4(t){put(posy,A.S,-.75,0,4.4,2.9);posy.neck.rotation.x=-.2;posy.life(t);put(mayor,A.S,1.45,0,3.9,3.4);mayor.life(t);const g=ss(13,13.8,t);posy.neck.rotation.y=-.5*g;mayor.neck.rotation.y=.5*g;
+  crowd.slice(0,4).forEach((c,i)=>{put(c,A.S,[-3.7,3.9,-4.6,4.9][i],0,[-1,-1.6,1.8,1.4][i],Math.PI+[-.5,.5,-.6,.6][i]);c.neck.rotation.x=-.25;c.life(t)});nightPt(V(.5,5,7),lerp(0,24,ss(12.4,13.6,t)));setCam(mix3(V(.1,3.0,18.8),V(0,3.1,17.4),ss(11.2,14.7,t)),V(0,8.7,TZ),58,t,.025)}
+// 14.7-17.7 nobody panic
+function s5(t){put(mayor,A.S,0,0,2.4,0);const m=mayor.face,p=ss(15.0,15.3,t);m.mouth=mouth('mayor',t);m.browY=.7;m.browA=.5;m.open=1.12;m.small=.4;m.smile=-.1;const q=ss(16.5,16.8,t);mayor.reach('R',V(-1.15,3.6,3.7),p*(1-q));mayor.reach('L',V(1.15,3.6,3.7),p);mayor.face.gx=Math.sin(t*3.4)*.8*q;
+  crowd.forEach((c,i)=>{const dir=i%2?-1:1,sp=3.6+i*.55,row=[-.6,-2.2,.6,4.1,-3.6,-1.2][i],x0=((t-14.7)*sp+i*2.9)%14-7,d=t>16.25&&i!==3?1:1;put(c,A.S,x0*dir*d,0,row,dir>0?Math.PI/2:-Math.PI/2);c.walk(t*12+i,1);c.arm('L',-2.9+Math.sin(t*14+i)*.25,.25,.2);c.arm('R',-2.9-Math.sin(t*14+i)*.25,.25,.2);c.face.mouth=.8;c.face.smile=-.2;c.face.browY=.8;c.face.open=1.15;c.face.small=.5;c.neck.rotation.y=-dir*.5;c.life(t);if(i<3)held(c,'L',crowdLan[i],A.S,0,0,.1)});
+  lan.scale.setScalar(1.15);if(q<1)held(mayor,'L',lan,A.S,0,-.05,.15);else held(mayor,'L',lan,A.S,0,-.05,.15);nightPt(V(.6,5.6,8.6),58);A.pt2.position.set(-2,3,0);A.pt2.intensity=16;mayor.life(t);setCam(mix3(V(.2,4.0,11.6),V(0,4.0,10.4),ss(14.7,17.7,t)),V(0,3.3,1.5),48,t,.05)}
+// 17.7-22.7 the machine
+function s6(t){const f=posy.face;
+  if(t<20.8){put(posy,A.S,-.35,0,1.6,Math.PI-.2);posy.neck.rotation.x=-.4;posy.arm('R',.05,.15,.2);posy.reach('L',V(.75,2.5,1.2));held(posy,'L',lan,A.S,0,-.05,0);nightPt(V(1.2,3.1,1.0),26);A.pt2.position.set(0,5,TZ+6.5);A.pt2.intensity=26;posy.life(t);const k=ss(17.7,20.8,t);setCam(mix3(V(.9,1.3,7.6),V(.6,1.1,6.7),k),mix3(V(.0,5.4,TZ+2),V(0,8.2,TZ+2),k),62,t,.025)}
+  else{put(posy,A.S,-.1,0,1.6,.18);const k=ss(20.9,21.5,t);f.browA=-.85*k;f.browY=-.25*k+.1;f.smile=lerp(-.1,.45,ss(21.9,22.3,t));f.open=lerp(1,.68,k);f.gx=.35*Math.sin((t-20.8)*1.5);posy.reach('L',V(.85,2.75,3.0));held(posy,'L',lan,A.S,0,-.05,0);posy.reach('R',V(-.45,2.72,2.75));posy.neck.rotation.set(.04,.12*k,-.08*k);posy.life(t);nightPt(V(1.0,3.3,4.2),24);A.pt2.position.set(-3,4,-1);A.pt2.intensity=14;setCam(mix3(V(.35,3.5,8.2),V(.2,3.4,7.0),ss(20.8,22.7,t)),V(0,3.05,1.6),42,t,.015)}}
+// 22.7-26 the climb
+function s7(t){const h=lerp(5.0,9.0,(t-22.7)/3.3),lx=A.LX,z=TZ+3.95;put(posy,A.S,lx,h-1.0,z,Math.PI);const st=(t-22.7)*3.4;for(const[n,o]of[['R',0],['L',.5]]){const u=((st*.5+o)%1),rung=Math.round((h+2.55)/.7)*.7;posy.legs[n].u.rotation.x=-1.0-.45*Math.sin((st*.5+o)*6.283);posy.legs[n].l.rotation.x=1.35+.35*Math.sin((st*.5+o)*6.283);posy.reach(n,V(lx+(n==='R'?.36:-.36),h+2.35+.42*Math.sin((st*.5+o)*6.283),TZ+3.4))}
+  posy.hips.rotation.z=Math.sin(st*3.14)*.07;posy.neck.rotation.set(-.3,.35+.95*pulse(22.9,23.3,25.2,25.7,t),0);const f=posy.face;f.browA=-.6;f.smile=.5;posy.life(t);own(lan,A.S);const w=posy.torso.localToWorld(V(-.75,.05,-.62));lan.scale.setScalar(.95);lan.position.copy(w);lan.rotation.set(0,0,Math.sin(st*3)*.15);
+  A.pt.position.copy(w).add(V(-3.0,1.8,1.2));A.pt.intensity=17;A.pt2.position.set(lx+2.5,h+3,TZ+6);A.pt2.intensity=16;setCam(V(lx-4.4,h+2.5,TZ+4.75),V(lx+.1,h+1.25,z-.1),56,t,.03,.03)}
+// 26-34.4 inside: the hoard and the sleeper
+function inside(t){B.set(t,crank(t));B.cush.forEach(c=>c.visible=true);B.key.intensity=165;B.hemi.intensity=1;B.fill.intensity=.7}
+function sleep(t){dob.root.scale.setScalar(1);put(dob,B.S,1.75,.5,.55,.0);dob.torso.rotation.z=.13+Math.sin(t*1.5)*.02;dob.torso.rotation.x=.1;const f=dob.face;f.open=.04;f.smile=.2;f.mouth=.18+.16*Math.sin(t*3);f.browY=-.2;dob.reach('L',WHEEL.clone().add(V(-.75,-.45,.35)));dob.arm('R',-.35,.15,.9);dob.torso.scale.set(1+Math.sin(t*3)*.012,1,1);dob.life(t,.5);dob.torso.scale.y=1+Math.sin(t*3)*.022;
+  zz.forEach((z,i)=>{own(z,B.S);const u=((t*.42+i/3)%1);z.position.set(.7-u*1.1+Math.sin(u*6)*.15,3.0+u*2.4,2.1);z.scale.setScalar(.35+u*.55);z.material.opacity=Math.sin(u*Math.PI)})}
+function s8(t){inside(t);const f=posy.face;
+  if(t<28.55){const k=(t-26)/2.55,x=lerp(-3.7,-2.5,ss(0,1,k));put(posy,B.S,x,0,3.4,.75);posy.walk(t*4.5,.4*(1-ss(27.6,28.1,t)));posy.reach('L',V(x+1.15,2.9,4.5));held(posy,'L',lan,B.S,0,-.05,0);posy.arm('R',-.4,.35,1.3);f.open=1.12;f.browY=.5;f.browA=.35;f.smile=-.05;f.gx=.6*Math.sin(t*2.2);f.small=.25;posy.neck.rotation.y=.35*Math.sin(t*2.2);posy.life(t);B.key.intensity=16;B.hemi.intensity=.55;B.fill.intensity=.35;B.pt.position.set(x+1.5,3.6,5.6);B.pt.intensity=13;sleep(t);dob.root.visible=false;zz.forEach(z=>z.visible=false);setCam(mix3(V(-2.2,3.6,11.4),V(-1.7,3.5,10.8),k),V(lerp(-3.0,-1.95,k),3.1,2.6),46,t,.03)}
+  else if(t<31.25){const k=ss(28.6,30.4,t);put(posy,B.S,-2.5,0,4.6,2.65);posy.reach('L',V(-3.1,3.6,3.6),.0);posy.reach('R',V(-1.7,3.4,3.7));held(posy,'R',lan,B.S,0,-.05,0);posy.neck.rotation.x=-.12;posy.life(t);sleep(t);dob.root.visible=false;B.cush.forEach(c=>c.visible=false);zz.forEach(z=>z.visible=false);B.key.intensity=lerp(20,230,k);B.top.intensity=lerp(2,42,k);B.pt.position.set(-1.6,3.6,4.4);B.pt.intensity=8;setCam(mix3(V(-1.2,3.9,12.2),V(-.6,6.2,16.5),ss(28.55,31.25,t)),mix3(V(-.6,3.2,-2),V(0,4.7,-4),k),54,t,.025)}
+  else{sleep(t);B.top.intensity=18;B.pt.position.set(-.8,3.2,5);B.pt.intensity=8;const k=ss(31.25,34.4,t);if(t>=33){put(posy,B.S,-1.6,0,1.2,.95);posy.reach('L',V(-.9,1.9,2.4),.0);posy.face.open=1.15;posy.face.browY=.8;posy.face.small=.35;posy.face.smile=0;posy.face.mouth=.22;posy.face.gx=.5;posy.face.gy=.1;posy.torso.rotation.x=.12;posy.arm('R',.2,.4,1.2);posy.life(t);setCam(mix3(V(.3,3.9,13.6),V(.3,3.7,12.9),ss(33,34.4,t)),V(.3,2.35,1),46,t,.018)}
+    else setCam(mix3(V(2.3,2.9,10.2),V(1.9,2.7,8.4),ss(31.25,33,t)),V(1.75,2.0,.8),44,t,.015)}}
+// 34.4-37.3 one loose coin
+const HOP=[[34.95,V(-1.75,.12,2.6)],[35.45,V(-2.55,.12,3.3)],[35.95,V(-1.9,.12,3.6)],[36.4,V(-1.25,.12,3.3)],[36.8,V(-.8,.12,2.9)],[DING,V(BELL.x-.28,1.35,BELL.z+.46)]];
+function coinAt(t){if(t<=HOP[0][0])return HOP[0][1].clone();for(let i=0;i<HOP.length-1;i++){const[a,p]=HOP[i],[b,q]=HOP[i+1];if(t<b){const k=(t-a)/(b-a),h=[1.7,1.0,.75,.6,1.35][i];const v=p.clone().lerp(q,k);v.y+=4*h*k*(1-k)*(i===4?.75:1);return v}}const k=t-DING,p=HOP[5][1].clone();p.x-=k*2.2;p.z+=k*1.2;p.y=Math.max(.1,p.y+2.2*k-9*k*k);return p}
+function s9(t){inside(t);sleep(t);B.top.intensity=18;B.pt.position.set(-.8,3.4,5.2);B.pt.intensity=8;own(cn,B.S);cn.scale.setScalar(.8);const p=coinAt(t);cn.position.copy(p);cn.rotation.set(0,.45*Math.sin(t*3),-t*11);if(t<34.95)cn.rotation.set(-1.45,0,0);
+  const f=posy.face;put(posy,B.S,-2.15,0,1.6,.55);const kk=pulse(34.65,34.93,35.0,35.35,t);posy.legs.L.u.rotation.x=-.75*kk;posy.arm('L',-1.2,.15,1.3);posy.arm('R',-.5,.7,.8);f.open=1.16;f.small=.6*ss(35,35.2,t);f.browY=.8;f.browA=.6;f.smile=-.4;f.mouth=.35*ss(35,35.3,t);const d=clamp((p.x+1.9)*.6,-.6,.7);f.gx=d;f.gy=clamp((2.6-p.y)*.3,-.3,.6);posy.neck.rotation.set(.18,d*.5,0);posy.torso.rotation.x=.08;const r=ss(36.4,36.9,t);posy.reach('L',V(-.75,2.3,2.7),r);posy.reach('R',V(-1.5,2.2,3.0),r);posy.life(t);
+  if(t<36.35)setCam(mix3(V(-.7,3.3,11.0),V(-.8,3.0,10.2),ss(34.4,36.35,t)),V(-.95,2.35,1.6),46,t,.02);
+  else{setCam(mix3(V(-.9,1.9,7.4),V(-.6,1.75,6.3),ss(36.35,DING,t)),V(BELL.x-.1,1.45,BELL.z),42,t,.012);ring(t)}}
+function ring(t){const x=t-DING;if(x<0)return;B.bell.rotation.z=.42*Math.sin(x*26)*Math.exp(-x*2.6);own(spark,B.S);spark.position.set(BELL.x,1.5,BELL.z+.1);spark.children.forEach((r,i)=>{const u=clamp((x-i*.12)/.75);r.scale.setScalar(.4+u*2.4);r.material.opacity=u>0&&u<1?.85*(1-u):0})}
+// 37.55-40.4 awake!
+function s10(t){inside(t);B.top.intensity=20;B.pt.position.set(1.2,3.4,6);B.pt.intensity=8;ring(t);const f=dob.face,w=ss(37.62,37.78,t),j=pulse(37.62,37.8,37.85,38.1,t);put(dob,B.S,1.75,.5+j*.7,.55,lerp(0,.32,ss(38.8,39.2,t)));const c=ss(38.7,39.0,t);
+  f.open=lerp(.04,1.2,w);f.small=.45*w*(1-c);f.browY=.9*w;f.browA=.3-.9*c;f.smile=lerp(-.1,.75,c);f.mouth=Math.max(mouth('dob',t),.35*c);f.gx=lerp(-.1,.45,c);f.gy=0;dob.arm('R',-2.6*w,.5,.3+.3*Math.sin(t*20)*w);dob.arm('L',-2.6*w,.5,.3);if(c>0){const h=B.knob();dob.reach('L',h,c);dob.reach('R',h.clone().add(V(-.12,-.12,.12)),c*.0);dob.arm('R',-2.2+.5*Math.sin(t*12),.7,.5);dob.torso.rotation.z=-.1*c+Math.sin(crank(t)*2.4)*.07*c;dob.torso.rotation.x=.08*Math.cos(crank(t)*2.4)*c}
+  dob.life(t,1+w*2);if(t>39.5){put(posy,B.S,-1.7,0,1.5,.8);const g=posy.face;g.open=1.15;g.browY=.7;g.smile=.2;g.mouth=.35;g.gx=.5;posy.arm('L',-.4,.6,.9);posy.life(t);setCam(mix3(V(.6,3.4,13.8),V(.6,3.7,14.6),ss(39.5,40.4,t)),V(.6,2.6,.6),48,t,.05)}
+  else setCam(mix3(V(1.75,2.7,8.6),V(2.4,2.8,9.6),ss(38.5,39.0,t)),mix3(V(1.7,1.75,.6),V(2.3,1.95,.6),ss(38.5,39.0,t)),44,t,.02+.05*j)}
+// 40.4-42.8 sunrise again
+function s11(t){A.spin(t*4);const D=[[-2.6,2.2,2.7],[2.5,1.6,-2.6],[-3.9,-.6,2.4],[.9,4.6,2.9],[4.1,-1.6,-2.4]];crowd.slice(0,5).forEach((c,i)=>{const[x,z,r]=D[i];const j=ss(41,41.4,t)*Math.abs(Math.sin(t*7+i*1.3))*.55;put(c,A.S,x,j,z,r);const w=ss(40.9+i*.06,41.3,t);for(const n of'RL')c.reach(n,c.root.localToWorld(V(n==='R'?-.95:.95,4.7,.35)),w);c.neck.rotation.x=-.2;c.face.smile=1;c.face.mouth=.7;c.life(t)});
+  const j=ss(41,41.4,t)*Math.abs(Math.sin(t*6.3))*.4;put(mayor,A.S,-.9,j,3.8,2.85);for(const n of'RL')mayor.reach(n,mayor.root.localToWorld(V(n==='R'?-1.1:1.1,4.4,.4)),ss(41,41.4,t));mayor.life(t);nightPt(V(.5,5,8),26*(1-A.day));setCam(mix3(V(-.2,2.6,17.6),V(.1,2.9,18.8),ss(40.4,42.8,t)),V(0,9.4,TZ),60,t,.035)}
+// 42.8-50.2 the ding
+function s12(t){inside(t);B.wheel.rotation.z=0;B.top.intensity=26;B.key.intensity=200;B.hemi.intensity=1.25;B.pt.position.set(.3,3.8,7);B.pt.intensity=8;
+  dob.root.scale.setScalar(1);put(dob,B.S,1.75,.5,.55,-.38);put(posy,B.S,-1.8,0,1.6,.72);const f=posy.face,g=dob.face;f.mouth=mouth('posy',t)*.95;g.mouth=mouth('dob',t);g.smile=.75;g.gx=-.45;g.browY=.3;g.open=.98;dob.arm('L',-.1,.35,.9);dob.arm('R',-.3,.3,1.2);
+  if(t<45.1){f.browA=-.35;f.browY=.35;f.smile=0;f.gx=.5;f.gy=-.02;f.open=1.05;posy.reach('R',V(-2.5,2.7,2.3));posy.arm('L',-.9,.5,1.1);posy.neck.rotation.z=.08;posy.life(t);dob.life(t);setCam(mix3(V(.15,3.7,14.0),V(.1,3.6,13.2),ss(42.8,45.1,t)),V(.1,2.4,1),45,t,.018)}
+  else if(t<47.05){const k=ss(45.9,46.3,t);dob.root.position.x=1.5;const h=V(BELL.x+.6,1.7,BELL.z-.05);dob.reach('R',mix3(V(.2,3.0,2.4),h,k));posy.root.visible=false;g.browY=.5;B.bell.rotation.z=.3*Math.sin((t-46.35)*26)*Math.exp(-(t-46.35)*2.5)*(t>46.35);dob.torso.rotation.z=.1*k;dob.life(t,1.4);setCam(mix3(V(.4,2.7,10.4),V(.5,2.6,9.7),ss(45.1,47,t)),V(1.05,1.9,.9),45,t,.015)}
+  else{put(posy,B.S,-1.0,0,2.1,.12);const k=ss(48.4,48.8,t);f.mouth=mouth('posy',t)*.9;f.open=lerp(.95,.5,k);f.browA=0;f.browY=lerp(.2,-.35,k);f.smile=-.25;f.gx=0;posy.arm('L',.05,.12,.15);posy.arm('R',.05,.12,.15);posy.neck.rotation.set(.02,0,0);posy.life(t);dob.root.scale.setScalar(1);put(dob,B.S,1.75,.5,.55,-.15);g.smile=1;g.happy=1;g.open=.05+.95*(1-ss(48.8,49,t));g.gx=-.3;g.mouth=.3*ss(48.8,49,t);dob.reach('R',dob.root.localToWorld(V(-1.35,2.7+Math.sin(t*13)*.15,1.1)),ss(48.8,49.1,t));dob.life(t,1.3);setCam(mix3(V(-.35,3.5,10.8),V(-.5,3.45,9.6),ss(47.05,50.2,t)),V(-.4,2.75,1.2),43,t,.012)}}
+// 50.2-54.7 coins for everyone
+function s13(t){const D=[[-2.75,-1.2,.45],[2.75,-1.5,-.5],[-3.4,-3.4,.5],[1.75,2.2,-.25],[3.5,-3.8,-.5],[-.2,-3.2,0]];crowd.forEach((c,i)=>{const[x,z,r]=D[i],j=Math.abs(Math.sin(t*5.5+i*1.1))*.3;put(c,A.S,x,j,z,r+Math.sin(t*2+i)*.2);for(const n of'RL')c.reach(n,c.root.localToWorld(V(n==='R'?-.95:.95,4.3+Math.sin(t*6+i)*.3,.7)));c.face.smile=1;c.face.mouth=.55;c.neck.rotation.x=-.12;c.life(t)});
+  put(posy,A.S,-1.3,0,2.6,.2);const f=posy.face;f.smile=1;f.open=.05+.95*(1-pulse(51.3,51.4,52.1,52.2,t));f.happy=1;f.mouth=.35;posy.arm('R',.1,.5,1.7);posy.reach('L',V(-.1,2.5,3.9));own(cn,A.S);cn.scale.setScalar(.95);cn.position.copy(posy.hand('L')).add(V(.02,.5,.05));cn.rotation.set(0,Math.sin(t*2)*.5,0);posy.neck.rotation.z=.08*Math.sin(t*3);posy.life(t);
+  put(mayor,A.S,.75,0,-1.0,-.1);mayor.face.smile=1;mayor.face.open=.05;mayor.face.happy=1;mayor.reach('R',V(.2,2.6,.7));mayor.reach('L',V(1.35,2.6,.7));own(chest,A.S);chest.position.set(.78,2.35,.75);chest.rotation.set(0,-.1,0);chest.scale.setScalar(.8);mayor.life(t);
+  rain.forEach((c,i)=>{own(c,A.S);const u=((t-50.2)*.42+c.userData.p)%1;c.position.set(c.userData.x*.85,lerp(12,-.4,u),c.userData.z-.6);c.rotation.set(t*5+i,t*3+c.userData.r,0)});setCam(mix3(V(0,4.3,11.4),V(-.3,4.0,10.2),ss(50.2,54.7,t)),V(-.1,3.5,-1),50,t,.02)}
+// 54.7-60 good morning
+function s14(t){A.spin(t>56?t*4:0);
+  if(t<56.6){const up=ss(55.95,56.3,t);const D=[[-2.35,1.2,.35],[2.3,1.0,-.35],[-3.0,-1.2,.3],[1.0,3.7,-.1],[2.9,-1.6,-.3],[-.2,-1.5,0]];const sh=mouth('crowd',t);crowd.forEach((c,i)=>{const[x,z,r]=D[i];put(c,A.S,x,0,z,r);c.face.mouth=Math.max(sh,.15*up);c.face.smile=.7;c.face.open=t<56?.9:1.1;c.face.browY=.5;c.face.gy=-.5;c.neck.rotation.x=-.28;c.torso.rotation.x=-.06-.05*sh;for(const n of'RL')c.reach(n,c.root.localToWorld(V(n==='R'?-.55:.55,3.42,1.1)));c.life(t)});
+    put(posy,A.S,-1.0,0,3.5,.1);posy.face.mouth=Math.max(sh,.1);posy.face.smile=.9;posy.face.gy=-.5;posy.neck.rotation.x=-.28;for(const n of'RL')posy.reach(n,posy.root.localToWorld(V(n==='R'?-.55:.55,3.42,1.1)));posy.life(t);put(mayor,A.S,.55,0,.9,0);mayor.face.mouth=sh;mayor.face.gy=-.5;mayor.neck.rotation.x=-.25;mayor.life(t);
+    nightPt(V(.4,4.6,8.6),46*(1-A.day)+6);A.pt2.position.set(-2.5,4.5,3);A.pt2.intensity=18*(1-A.day);setCam(mix3(V(0,5.4,12.6),V(0,5.2,11.8),ss(54.7,56.6,t)),V(0,3.1,.6),50,t,.03+.03*sh)}
+  else{const pk=ss(56.7,57.2,t)*(1-ss(58.55,59.1,t));put(dob,A.S,0,lerp(12.7,13.75,pk),TZ+1.35,0);dob.root.scale.setScalar(lerp(.55,1,pk));dob.root.visible=pk>.1;const f=dob.face,k=ss(58.0,58.6,t);f.open=lerp(.5,.05,k);f.mouth=mouth('dob',t)*.9;f.smile=.1;f.browY=-.2;f.gy=.35;dob.arm('R',-.4,.3,1.6);dob.torso.rotation.z=.1*Math.sin(t*1.6)+.08;dob.life(t,.6);
+    nightPt(V(1.5,16.5,TZ+9.5),40*(1-A.day)+8);A.pt2.position.set(-2.5,13,TZ+7);A.pt2.intensity=20;setCam(mix3(V(.4,13.6,TZ+16.5),V(.2,14.0,TZ+15),ss(56.6,59.6,t)),V(0,15.6,TZ+1),52,t,.02)}}
+export const CAP=[];
+function wrap(txt,max){const o=[];let l='';for(const w of txt.split(' ')){const n=l?l+' '+w:w;if(cx.measureText(n).width>max&&l){o.push(l);l=w}else l=n}o.push(l);return o}
+const CC={posy:'#ffffff',mayor:'#e9b8ff',dob:'#a5f5d0',crowd:'#ffd34d'};
+function captions(t){cx.direction='ltr';cx.textAlign='center';cx.textBaseline='middle';for(const c of CAP)if(t>=c.a&&t<c.b){const k=clamp((t-c.a)/.12),s=.92+.08*k*(2-k),z=c.w==='crowd'?84:70;cx.save();cx.translate(W/2,1410);cx.scale(s,s);cx.globalAlpha=Math.min(1,k*1.6);cx.font=`700 ${z}px Fredoka`;cx.lineJoin='round';const L=wrap(c.t,880);L.forEach((x,i)=>{const y=(i-(L.length-1)/2)*(z+12);cx.lineWidth=18;cx.strokeStyle='rgba(38,18,52,.94)';cx.strokeText(x,0,y);cx.fillStyle=CC[c.w];cx.fillText(x,0,y)});cx.restore()}}
+export function renderAt(t){clear();const up=sunUp(t);A.set(t,up);A.spin(t>4.75&&t<6.8?t*3:0);const inn=(t>=26&&t<40.4)||(t>=42.8&&t<50.2);
+  if(t<4.75)s1(t);else if(t<8)s2(t);else if(t<11.2)s3(t);else if(t<14.7)s4(t);else if(t<17.7)s5(t);else if(t<22.7)s6(t);else if(t<26)s7(t);else if(t<34.4)s8(t);else if(t<37.55)s9(t);else if(t<40.4)s10(t);else if(t<42.8)s11(t);else if(t<50.2)s12(t);else if(t<54.7)s13(t);else s14(t);
+  grade.uniforms.t.value=t%7;grade.uniforms.warm.value=inn?1:A.day;bloom.strength=inn?.28:lerp(.4,.22,A.day);bloom.threshold=inn?1.0:lerp(.9,1.05,A.day);rp.scene=inn?B.S:A.S;comp.render();
+  cx.globalAlpha=1;cx.imageSmoothingQuality='high';cx.drawImage(R.domElement,0,0,W,H);const bl=ss(59.35,59.9,t);if(bl>0){cx.fillStyle=`rgba(8,8,26,${bl})`;cx.fillRect(0,0,W,H)}captions(t)}
